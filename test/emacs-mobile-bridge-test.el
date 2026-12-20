@@ -4,6 +4,8 @@
 (require 'emacs-mobile-bridge)
 
 (ert-deftest emacs-mobile-bridge-framing ()
+  (should-not (plist-get (emacs-mobile-bridge-parse "GET / HTTP/1.1\r\nHost: example\r\n\r\n")
+                         :query))
   (let* ((data (encode-coding-string "POST /x?a=b HTTP/1.1\r\nContent-Length: 2\r\n\r\ná"
                                     'utf-8-unix))
          (request (emacs-mobile-bridge-parse (concat data "GET /"))))

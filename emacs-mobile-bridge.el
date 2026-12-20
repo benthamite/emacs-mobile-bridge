@@ -240,7 +240,7 @@ UTF-8 :body, :length in bytes and :keep-alive."
         (let* ((query (string-search "?" target))
                  (connection (downcase (or (cdr (assoc "connection" headers)) ""))))
             (list :method (car parts) :path (substring target 0 query)
-                  :query (url-parse-query-string (if query (substring target (1+ query)) ""))
+                  :query (and query (url-parse-query-string (substring target (1+ query))))
                   :headers headers
                   :start start
                   :length size
