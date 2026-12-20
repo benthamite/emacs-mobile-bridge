@@ -1,0 +1,142 @@
+\input texinfo    @c -*- texinfo -*-
+@c %**start of header
+@setfilename emacs-mobile-bridge.info
+@settitle emacs-mobile-bridge: Serve private phone interfaces from Emacs
+@documentencoding UTF-8
+@documentlanguage en
+@c AUTO-GENERATED from README.org via ox-texinfo — do not edit manually.
+@c %**end of header
+
+@dircategory Emacs misc features
+@direntry
+* emacs-mobile-bridge: (emacs-mobile-bridge). Serve private phone interfaces from Emacs.
+@end direntry
+
+@finalout
+@titlepage
+@title emacs-mobile-bridge: Serve private phone interfaces from Emacs
+@author Pablo Stafforini (@email{pablo@@stafforini.com})
+@end titlepage
+
+@contents
+
+@ifnottex
+@node Top
+@top emacs-mobile-bridge: Serve private phone interfaces from Emacs
+
+This manual describes the Emacs Lisp library @samp{emacs-mobile-bridge.el}.
+
+@end ifnottex
+
+@menu
+* Overview::
+* Functions::
+* Android::
+* Indices::
+
+@detailmenu
+--- The Detailed Node Listing ---
+
+Functions
+
+* Starting and stopping a service::
+* Requests and replies::
+
+Indices
+
+* Function index::
+* Variable index::
+
+@end detailmenu
+@end menu
+
+@node Overview
+@chapter Overview
+
+Suppose you use two Emacs packages from your phone. One has a request open while it waits for a notification. You restart the other package. What should happen to the request? Nothing. The first package should still be able to deliver the notification.
+
+@samp{emacs-mobile-bridge} is a library for writing such packages. Each package has its own listener@comma{} clients and request handler. The library reads HTTP requests and sends replies@comma{} including replies that have to wait. It also includes a small Java class for Android clients. Loading the library starts no server.
+
+You need Emacs 29.1 or later. To install with Elpaca@comma{} put this before the recipes for the packages that use it.
+
+@lisp
+(use-package emacs-mobile-bridge
+  :ensure (:host github :repo "benthamite/emacs-mobile-bridge")
+  :defer t)
+@end lisp
+
+The following example serves a fixed string on a free loopback port. The last form shuts the listener down. For a real application@comma{} authorize the caller and check the requested host@comma{} origin@comma{} method and path in the handler. A local process can connect to the loopback port.
+
+@lisp
+(require 'emacs-mobile-bridge)
+(setq my-example
+      (emacs-mobile-bridge-start
+       "example" t (lambda (peer) (equal (seq-take peer 4) [127 0 0 1]))
+       (lambda (_request) '("200 OK" "text/plain" "Hello"))))
+(process-contact my-example :service)
+(emacs-mobile-bridge-stop my-example)
+@end lisp
+
+@node Functions
+@chapter Functions
+
+@menu
+* Starting and stopping a service::
+* Requests and replies::
+@end menu
+
+@node Starting and stopping a service
+@section Starting and stopping a service
+
+@findex emacs-mobile-bridge-start
+@findex emacs-mobile-bridge-stop
+
+@code{emacs-mobile-bridge-start} takes a name@comma{} a port number (or @samp{t} for a free port)@comma{} a predicate and a handler. It returns the server process. The predicate receives the remote IPv4 address as a vector whose last element is the port. If it returns nil the connection closes before the handler sees a request.
+
+By default the listener binds to @samp{127.0.0.1}. Use a trusted HTTPS proxy for remote access. The transport provides neither encryption nor authentication. A package that binds another IPv4 address with @samp{:host} must arrange both itself. Each service must decide who can see its data and which operations a person has authorized.
+
+The defaults allow 32 connected clients (@samp{:clients})@comma{} 128 waiting connections (@samp{:backlog})@comma{} 65@comma{}536 bytes of buffered input per connection (@samp{:limit}) and 60 seconds for an idle connection@comma{} incomplete request or delayed reply (@samp{:idle}). A request header can have at most 16@comma{}384 bytes before the terminating blank line. Set the timeout above the longest wait your handler allows. The optional @samp{:headers} function takes no arguments and returns an alist of extra response headers.
+
+Pass the process to @code{emacs-mobile-bridge-stop} to close that listener and its connections. A callback that tries to answer a closed connection has no effect.
+
+@node Requests and replies
+@section Requests and replies
+
+@findex emacs-mobile-bridge-parse
+@findex emacs-mobile-bridge-respond
+@findex emacs-mobile-bridge-version
+
+The handler receives a property list. Read @samp{:method}@comma{} @samp{:path}@comma{} @samp{:query} (an alist)@comma{} @samp{:headers} (an alist with lowercase names) and @samp{:body} (a UTF-8 string). Other fields include @samp{:length} in bytes and @samp{:keep-alive}. To parse a binary string yourself@comma{} use @code{emacs-mobile-bridge-parse} with an optional byte limit. Incomplete input returns nil. Malformed framing@comma{} repeated headers and transfer encoding signal an error. Clients must supply a content length for a body.
+
+Return a list of status@comma{} content type and text. A fourth element may supply a header alist. For a delayed reply return @samp{(:defer FUNCTION)}. The library calls the function with a callback that accepts one reply. A second call has no effect. Return @samp{(:cancel FUNCTION)} from the registration function to release a pending wait if the client disconnects. The cleanup function takes no arguments. Dispatch and callbacks run on the Emacs thread@comma{} so start slow work asynchronously.
+
+The listener calls @code{emacs-mobile-bridge-respond} itself. It takes a connection and a reply@comma{} optionally a keep-alive flag@comma{} extra headers and an idle time. It encodes the body as UTF-8@comma{} sets its length in bytes and disables caching. A client can disconnect before it receives a reply. A state-changing operation therefore needs its own way of checking the outcome before retrying.
+
+@code{emacs-mobile-bridge-version} takes two strings@comma{} the API version and the page@comma{} and returns a short stamp. A package can embed the stamp in its page and send the current stamp with each reply so the page can tell when it needs to reload.
+
+@node Android
+@chapter Android
+
+Compile @samp{android/src/net/stafforini/mobilebridge/MobileView.java} from a pinned checkout with the app. @samp{MobileView.configure(root@comma{} web@comma{} domStorage)} applies screen and keyboard insets@comma{} enables JavaScript@comma{} and disables file and content access@comma{} mixed content@comma{} geolocation and downloads. Pass false to leave DOM storage off.
+
+Use @samp{MobileView.sameOrigin(base@comma{} url)} to compare the scheme@comma{} host and effective port. It rejects credentials and malformed authorities. The app still needs to restrict its starting address and allowed paths@comma{} handle navigation and subresources@comma{} and enforce its own TLS and session policy.
+
+@node Indices
+@chapter Indices
+
+@menu
+* Function index::
+* Variable index::
+@end menu
+
+@node Function index
+@section Function index
+
+@printindex fn
+
+@node Variable index
+@section Variable index
+
+@printindex vr
+
+@bye

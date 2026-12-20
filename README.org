@@ -1,0 +1,105 @@
+#+title: emacs-mobile-bridge: Serve private phone interfaces from Emacs
+#+author: Pablo Stafforini
+#+email: pablo@stafforini.com
+#+language: en
+#+options: ':t toc:t author:t email:t num:t
+#+startup: content
+#+export_file_name: emacs-mobile-bridge.info
+#+texinfo_filename: emacs-mobile-bridge.info
+#+texinfo_dir_category: Emacs misc features
+#+texinfo_dir_title: emacs-mobile-bridge: (emacs-mobile-bridge)
+#+texinfo_dir_desc: Serve private phone interfaces from Emacs
+#+texinfo_header: @c AUTO-GENERATED from README.org via ox-texinfo — do not edit manually.
+
+This manual describes the Emacs Lisp library =emacs-mobile-bridge.el=.
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: h:overview
+:END:
+
+Suppose you use two Emacs packages from your phone. One has a request open while it waits for a notification. You restart the other package. What should happen to the request? Nothing. The first package should still be able to deliver the notification.
+
+=emacs-mobile-bridge= is a library for writing such packages. Each package has its own listener, clients and request handler. The library reads HTTP requests and sends replies, including replies that have to wait. It also includes a small Java class for Android clients. Loading the library starts no server.
+
+You need Emacs 29.1 or later. To install with Elpaca, put this before the recipes for the packages that use it.
+
+#+begin_src emacs-lisp
+(use-package emacs-mobile-bridge
+  :ensure (:host github :repo "benthamite/emacs-mobile-bridge")
+  :defer t)
+#+end_src
+
+The following example serves a fixed string on a free loopback port. The last form shuts the listener down. For a real application, authorize the caller and check the requested host, origin, method and path in the handler. A local process can connect to the loopback port.
+
+#+begin_src emacs-lisp
+(require 'emacs-mobile-bridge)
+(setq my-example
+      (emacs-mobile-bridge-start
+       "example" t (lambda (peer) (equal (seq-take peer 4) [127 0 0 1]))
+       (lambda (_request) '("200 OK" "text/plain" "Hello"))))
+(process-contact my-example :service)
+(emacs-mobile-bridge-stop my-example)
+#+end_src
+
+* Functions
+:PROPERTIES:
+:CUSTOM_ID: h:functions
+:END:
+
+** Starting and stopping a service
+:PROPERTIES:
+:CUSTOM_ID: h:service
+:END:
+#+findex: emacs-mobile-bridge-start
+#+findex: emacs-mobile-bridge-stop
+
+~emacs-mobile-bridge-start~ takes a name, a port number (or =t= for a free port), a predicate and a handler. It returns the server process. The predicate receives the remote IPv4 address as a vector whose last element is the port. If it returns nil the connection closes before the handler sees a request.
+
+By default the listener binds to =127.0.0.1=. Use a trusted HTTPS proxy for remote access. The transport provides neither encryption nor authentication. A package that binds another IPv4 address with =:host= must arrange both itself. Each service must decide who can see its data and which operations a person has authorized.
+
+The defaults allow 32 connected clients (=:clients=), 128 waiting connections (=:backlog=), 65,536 bytes of buffered input per connection (=:limit=) and 60 seconds for an idle connection, incomplete request or delayed reply (=:idle=). A request header can have at most 16,384 bytes before the terminating blank line. Set the timeout above the longest wait your handler allows. The optional =:headers= function takes no arguments and returns an alist of extra response headers.
+
+Pass the process to ~emacs-mobile-bridge-stop~ to close that listener and its connections. A callback that tries to answer a closed connection has no effect.
+
+** Requests and replies
+:PROPERTIES:
+:CUSTOM_ID: h:requests
+:END:
+#+findex: emacs-mobile-bridge-parse
+#+findex: emacs-mobile-bridge-respond
+#+findex: emacs-mobile-bridge-version
+
+The handler receives a property list. Read =:method=, =:path=, =:query= (an alist), =:headers= (an alist with lowercase names) and =:body= (a UTF-8 string). Other fields include =:length= in bytes and =:keep-alive=. To parse a binary string yourself, use ~emacs-mobile-bridge-parse~ with an optional byte limit. Incomplete input returns nil. Malformed framing, repeated headers and transfer encoding signal an error. Clients must supply a content length for a body.
+
+Return a list of status, content type and text. A fourth element may supply a header alist. For a delayed reply return =(:defer FUNCTION)=. The library calls the function with a callback that accepts one reply. A second call has no effect. Return =(:cancel FUNCTION)= from the registration function to release a pending wait if the client disconnects. The cleanup function takes no arguments. Dispatch and callbacks run on the Emacs thread, so start slow work asynchronously.
+
+The listener calls ~emacs-mobile-bridge-respond~ itself. It takes a connection and a reply, optionally a keep-alive flag, extra headers and an idle time. It encodes the body as UTF-8, sets its length in bytes and disables caching. A client can disconnect before it receives a reply. A state-changing operation therefore needs its own way of checking the outcome before retrying.
+
+~emacs-mobile-bridge-version~ takes two strings, the API version and the page, and returns a short stamp. A package can embed the stamp in its page and send the current stamp with each reply so the page can tell when it needs to reload.
+
+* Android
+:PROPERTIES:
+:CUSTOM_ID: h:android
+:END:
+
+Compile =android/src/net/stafforini/mobilebridge/MobileView.java= from a pinned checkout with the app. =MobileView.configure(root, web, domStorage)= applies screen and keyboard insets, enables JavaScript, and disables file and content access, mixed content, geolocation and downloads. Pass false to leave DOM storage off.
+
+Use =MobileView.sameOrigin(base, url)= to compare the scheme, host and effective port. It rejects credentials and malformed authorities. The app still needs to restrict its starting address and allowed paths, handle navigation and subresources, and enforce its own TLS and session policy.
+
+* Indices
+:PROPERTIES:
+:CUSTOM_ID: h:indices
+:END:
+
+** Function index
+:PROPERTIES:
+:INDEX: fn
+:CUSTOM_ID: h:function-index
+:END:
+
+** Variable index
+:PROPERTIES:
+:INDEX: vr
+:CUSTOM_ID: h:variable-index
+:END:
