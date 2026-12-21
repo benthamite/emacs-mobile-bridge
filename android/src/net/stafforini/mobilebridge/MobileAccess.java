@@ -37,6 +37,7 @@ public final class MobileAccess {
   private String origin;
   private CancellationSignal prompt;
   private AlertDialog dialog;
+  private boolean paired;
 
   public MobileAccess(Activity activity, String app) {
     owner = activity;
@@ -211,6 +212,13 @@ public final class MobileAccess {
     if (generation != stamp || port == null) return;
     if (!current(stamp)) { reply(id, error(409, "Refresh after returning")); return; }
     int status = response.optInt("status");
+    if (op != null && status == 403 && paired) {
+      android.widget.Toast.makeText(owner, "Access revoked. Pair again in Emacs.",
+          android.widget.Toast.LENGTH_LONG).show();
+      lock();
+      return;
+    }
+    if (op != null && status == 200) paired = true;
     if (op == null && status == 200 && dialog == null) {
       try {
         String code = new JSONObject(response.getString("data")).getString("code");

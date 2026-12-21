@@ -57,5 +57,17 @@ const mobile = (() => {
     return new Response(result.data, {status:result.status, headers:result.version ?
       {"X-Agent-Remote-Version":result.version} : {}});
   }
+  // Check for revocation while an idle page is visible. Never renew a timer.
+  let checking = false;
+  async function checkAccess() {
+    if (checking || denied || document.hidden) return;
+    checking = true;
+    try { await request("/api/presence"); }
+    finally { checking = false; }
+  }
+  unlocked.then(() => {
+    setInterval(checkAccess, 15000);
+    document.addEventListener("visibilitychange", checkAccess);
+  });
   return { request, unlocked, lock:() => request("lock") };
 })();

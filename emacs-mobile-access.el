@@ -47,6 +47,35 @@ Each label identifies one physical device across applications."
 (defvar emacs-mobile-access--seed nil)
 (defvar emacs-mobile-access--process nil)
 (defvar emacs-mobile-access--jobs (make-hash-table :test #'eql))
+(defvar emacs-mobile-access--recent nil)
+
+(defun emacs-mobile-access--note (request result)
+  "Remember the operation name and RESULT of REQUEST, never its content."
+  (when (equal "POST" (plist-get request :method))
+    (let* ((record (plist-get request :enrollment))
+           (path (plist-get request :path))
+           (action (if (equal path "/api")
+                       (let ((data (ignore-error json-parse-error
+                                     (json-parse-string (plist-get request :body)))))
+                         (and (hash-table-p data) (equal "act" (gethash "op" data))
+                              (gethash "action" data)))
+                     (string-remove-prefix "/api/" path))))
+      (when (and (stringp action) (string-match-p "\\`[a-z-]+\\'" action))
+        (push (format "%s   %-12s  %-10s  %-16s %s"
+                      (format-time-string "%F %T") (alist-get 'device record)
+                      (alist-get 'service record) action result)
+              emacs-mobile-access--recent)
+        (when (nthcdr 100 emacs-mobile-access--recent)
+          (setcdr (nthcdr 99 emacs-mobile-access--recent) nil))))))
+
+;;;###autoload
+(defun emacs-mobile-access-recent ()
+  "List recent mobile requests in this Emacs, newest first."
+  (interactive)
+  (with-output-to-temp-buffer "*Mobile actions*"
+    (princ "Time                  Device        Service     Action           Response\n")
+    (dolist (line emacs-mobile-access--recent) (princ line) (terpri))
+    (princ "\nResponses describe requests. Check running sessions and sync for their outcomes.")))
 (defvar emacs-mobile-access-revoke-hook nil
   "Functions called with a revoked enrollment record.")
 
@@ -294,10 +323,17 @@ of current state the act depends on.  Recompute it on the second call."
 
 (defun emacs-mobile-access--call (handler request finish)
   "Run HANDLER on REQUEST, delivering a response to FINISH."
-  (let ((result (funcall handler request)))
+  (let* ((presence (and (eq 'control (plist-get request :access))
+                        (equal "GET" (plist-get request :method))
+                        (equal "/api/presence" (plist-get request :path))))
+         (result (if presence (emacs-mobile-access--json "200 OK" '(:active t))
+                   (funcall handler request)))
+         (deliver (lambda (reply)
+                    (emacs-mobile-access--note request (car reply))
+                    (funcall finish reply))))
     (if (eq (car result) :defer)
-        (funcall (cadr result) finish)
-      (funcall finish result)
+        (funcall (cadr result) deliver)
+      (funcall deliver result)
       nil)))
 
 (defun emacs-mobile-access--inner (body record role)

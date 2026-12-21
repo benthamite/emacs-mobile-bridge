@@ -121,6 +121,7 @@ The listener calls @code{emacs-mobile-bridge-respond} itself. It takes a connect
 @findex emacs-mobile-access-pair
 @findex emacs-mobile-access-confirm
 @findex emacs-mobile-access-revoke
+@findex emacs-mobile-access-recent
 @findex emacs-mobile-access-dispatch
 @findex emacs-mobile-access-confirm-action
 @vindex emacs-mobile-access-devices
@@ -135,7 +136,7 @@ On the computer@comma{} type @samp{M-x emacs-mobile-access-pair}. Choose the app
 @item
 Type @samp{M-x emacs-mobile-access-confirm}. Check the device@comma{} app and code on both screens before agreeing. Tap @strong{Continue} on the device. The registry at @code{emacs-mobile-access-file} contains public keys. Reinstalling the app requires pairing again.
 @item
-For a lost phone@comma{} type @samp{M-x emacs-mobile-access-revoke} and select the phone. This closes its requests and cancels its pending approvals for all services. Use a prefix argument to revoke one app. Review work already started and withdraw the device's network access separately.
+For a lost phone@comma{} type @samp{M-x emacs-mobile-access-revoke} and select the phone. This closes its requests and cancels its pending approvals for all services. Use a prefix argument to revoke one app. Use @samp{M-x emacs-mobile-access-recent} to see the last 100 requests in this Emacs without their contents. Review work already started and withdraw the device's network access separately.
 @end enumerate
 
 Unlock once with a strong biometric. Use @strong{Lock} or lock the device to end interactive use. Switching applications@comma{} reconnecting and the passage of time leave the session open. The app asks for a tap to confirm consequential actions. Someone holding an unlocked session can act until you lock or revoke it. Revocation cannot recall displayed information or undo work.
