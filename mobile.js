@@ -36,6 +36,16 @@ const mobile = (() => {
         pair.disabled = false;
       }
     };
+    for (const [control, key] of [[pair, "p"], [retry, "c"], [lock, "l"]]) {
+      control.title = control.textContent + " (" + key.toUpperCase() + ")";
+      control.setAttribute("aria-keyshortcuts", key);
+      control.textContent += " (" + key.toUpperCase() + ")";
+      box.addEventListener("keydown", e => {
+        if (!e.repeat && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === key) {
+          e.preventDefault(); e.stopPropagation(); control.click();
+        }
+      });
+    }
     retry.onclick = () => location.reload();
     lock.onclick = () => request("lock");
     box.oncancel = e => e.preventDefault();
@@ -66,6 +76,17 @@ const mobile = (() => {
     finally { checking = false; }
   }
   unlocked.then(() => {
+    const lock = document.getElementById("lock") || document.querySelector("[data-act=lock]");
+    if (lock) {
+      lock.title = "Lock (Ctrl+L)";
+      lock.setAttribute("aria-keyshortcuts", "Control+l");
+      addEventListener("keydown", event => {
+        if (event.ctrlKey && event.key.toLowerCase() === "l") {
+          event.preventDefault();
+          request("lock");
+        }
+      });
+    }
     setInterval(checkAccess, 15000);
     document.addEventListener("visibilitychange", checkAccess);
   });
