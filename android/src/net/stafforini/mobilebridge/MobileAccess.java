@@ -44,7 +44,6 @@ public final class MobileAccess {
     service = app;
     owner.registerReceiver(lockReceiver, new IntentFilter(Intent.ACTION_SCREEN_OFF),
         Context.RECEIVER_NOT_EXPORTED);
-    owner.setRecentsScreenshotEnabled(false);
   }
 
   private final BroadcastReceiver lockReceiver = new BroadcastReceiver() {
@@ -153,7 +152,9 @@ public final class MobileAccess {
         .setOnCancelListener(d -> cancel.run()).create();
     dialog = box;
     box.setOnDismissListener(d -> { if (dialog == box) dialog = null; });
-    box.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    // A dialog follows the host activity's screenshot policy.
+    int secure = WindowManager.LayoutParams.FLAG_SECURE;
+    box.getWindow().setFlags(owner.getWindow().getAttributes().flags & secure, secure);
     box.show();
     TextView button = box.getButton(AlertDialog.BUTTON_POSITIVE);
     button.setFilterTouchesWhenObscured(true);
