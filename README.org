@@ -87,7 +87,6 @@ The listener calls ~emacs-mobile-bridge-respond~ itself. It takes a connection a
 #+findex: emacs-mobile-access-revoke
 #+findex: emacs-mobile-access-recent
 #+findex: emacs-mobile-access-dispatch
-#+findex: emacs-mobile-access-confirm-action
 #+vindex: emacs-mobile-access-devices
 #+vindex: emacs-mobile-access-file
 #+vindex: emacs-mobile-access-python
@@ -96,11 +95,11 @@ For example, set ~emacs-mobile-access-devices~ to =(("Reader" "Phone") ("Editor"
 
 1. On the computer, type =M-x emacs-mobile-access-pair=. Choose the application and device. Within two minutes, tap *Pair* in the app.
 2. Type =M-x emacs-mobile-access-confirm=. Check the device, app and code on both screens before agreeing. Tap *Continue* on the device. The registry at ~emacs-mobile-access-file~ contains public keys. Reinstalling the app requires pairing again.
-3. For a lost phone, type =M-x emacs-mobile-access-revoke= and select the phone. This closes its requests and cancels its pending approvals for all services. Use a prefix argument to revoke one app. Use =M-x emacs-mobile-access-recent= to see the last 100 requests in this Emacs without their contents. Review work already started and withdraw the device's network access separately.
+3. For a lost phone, type =M-x emacs-mobile-access-revoke= and select the phone. This closes its requests for all services. Use a prefix argument to revoke one app. Use =M-x emacs-mobile-access-recent= to see the last 100 requests in this Emacs without their contents. Review work already started and withdraw the device's network access separately.
 
-Unlock once with a strong biometric. Use *Lock* or lock the device to end interactive use. Switching applications, reconnecting and the passage of time leave the session open. The app asks for a tap to confirm consequential actions. Someone holding an unlocked session can act until you lock or revoke it. Revocation cannot recall displayed information or undo work.
+Unlock once with a strong biometric. Use *Lock* or lock the device to end interactive use. Switching applications, reconnecting and the passage of time leave the session open. After that, each action runs on the first tap and nothing asks for confirmation. Someone holding an unlocked session can act until you lock or revoke it. Revocation cannot recall displayed information or undo work.
 
-Pass each request through ~emacs-mobile-access-dispatch~ behind a private HTTPS proxy. Supply a public HTML shell using ~emacs-mobile-access-page~ and a handler that checks the role, method and operation. Only the control key can authorize work. Give the separate alerts key access to generic notifications only. For actions that require review, recompute the effect and its inputs and pass them to ~emacs-mobile-access-confirm-action~ on both requests. The confirmation is good for one use within two minutes. Recheck ~emacs-mobile-access-active-p~ before any delayed effect.
+Pass each request through ~emacs-mobile-access-dispatch~ behind a private HTTPS proxy. Supply a public HTML shell using ~emacs-mobile-access-page~ and a handler that checks the role, method and operation. Only the control key can authorize work. Give the separate alerts key access to generic notifications only. An authenticated request from the unlocked app is the authorization, so carry it out without a second question. Recheck ~emacs-mobile-access-active-p~ before any delayed effect.
 
 * Android
 :PROPERTIES:

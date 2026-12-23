@@ -42,7 +42,6 @@ Each label identifies one physical device across applications."
 (defvar emacs-mobile-access--window nil)
 (defvar emacs-mobile-access--pending nil)
 (defvar emacs-mobile-access--challenges (make-hash-table :test #'equal))
-(defvar emacs-mobile-access--approvals (make-hash-table :test #'equal))
 (defvar emacs-mobile-access--serial 0)
 (defvar emacs-mobile-access--seed nil)
 (defvar emacs-mobile-access--process nil)
@@ -192,12 +191,8 @@ Each label identifies one physical device across applications."
       (emacs-mobile-access--revoke device service))))
 
 (defun emacs-mobile-access--disconnect (entry)
-  "Cancel outstanding work and confirmations for ENTRY."
+  "Cancel outstanding work for ENTRY."
   (let ((id (alist-get 'id entry)))
-    (maphash (lambda (handle record)
-               (when (equal (cadr record) id)
-                 (remhash handle emacs-mobile-access--approvals)))
-             emacs-mobile-access--approvals)
     (dolist (proc (process-list))
       (when (equal id (process-get proc :mobile-enrollment))
         (emacs-mobile-bridge--close proc))))
@@ -260,26 +255,6 @@ Each label identifies one physical device across applications."
     (remhash handle table)
     (and entry (< (float-time) (car entry)) (cdr entry))))
 
-(defun emacs-mobile-access-confirm-action (request title text basis action)
-  "Ask the device to confirm TITLE and TEXT for REQUEST before ACTION.
-Call only after validating the operation.  BASIS names every piece
-of current state the act depends on.  Recompute it on the second call."
-  (let* ((record (plist-get request :enrollment))
-         (proof (plist-get request :confirmation))
-         (stamp (list (alist-get 'id record) (plist-get request :operation)
-                      title text basis)))
-    (unless (and (eq (plist-get request :access) 'control)
-                 (emacs-mobile-access-active-p record) (stringp text) (not (string-empty-p text)))
-      (error "No interactive access"))
-    (if (not proof)
-        (emacs-mobile-access--json
-         "428 Precondition Required"
-         (list :title title :text text
-               :approval (emacs-mobile-access--issue emacs-mobile-access--approvals stamp 120)))
-      (if (equal stamp (emacs-mobile-access--take emacs-mobile-access--approvals proof))
-          (funcall action)
-        (emacs-mobile-access--json "409 Conflict" '(:error "Request changed. Review again."))))))
-
 (defun emacs-mobile-access--filter (proc data)
   "Deliver complete verifier lines from PROC and keep partial DATA."
   (let ((lines (split-string (concat (process-get proc :partial) data) "\n")))
@@ -337,7 +312,7 @@ of current state the act depends on.  Recompute it on the second call."
       nil)))
 
 (defun emacs-mobile-access--inner (body record role)
-  "Decode signed BODY for RECORD with ROLE, keeping approval out of the page."
+  "Decode signed BODY for RECORD with ROLE."
   (let* ((print-length nil)
          (print-level nil)
          (data (json-parse-string body :null-object nil))
@@ -352,9 +327,6 @@ of current state the act depends on.  Recompute it on the second call."
     (list :enrollment record :access role :method method
           :path (substring target 0 query)
           :query (and query (url-parse-query-string (substring target (1+ query))))
-          :confirmation (gethash "approval" data)
-          :operation (secure-hash 'sha256 (encode-coding-string
-                                           (prin1-to-string (list method target content)) 'utf-8-unix))
           :body content)))
 
 (defun emacs-mobile-access--signed (service origin request handler)
